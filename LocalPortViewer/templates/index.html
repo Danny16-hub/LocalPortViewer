@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LocalPort Viewer</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand-mark">LP</div>
+      <div>
+        <p class="eyebrow">LOCAL NETWORK UTILITY</p>
+        <h1>LocalPort <span>Viewer</span></h1>
+      </div>
+      <div class="status"><i></i> LOCAL ONLY</div>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">TCP PORT CHECK</p>
+      <h2>Understand what is listening<br>on your own computer.</h2>
+      <p class="muted">Checks a small list of common TCP ports on 127.0.0.1. It does not scan other devices.</p>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <p class="eyebrow">SCAN TARGET</p>
+          <h3>127.0.0.1 <span class="loopback">● Loopback</span></h3>
+        </div>
+        <button id="scanButton" onclick="startScan()">Run local scan <span>↗</span></button>
+      </div>
+      <div class="progress-track"><div id="progress"></div></div>
+      <p id="message" class="message">Ready when you are. This checks {{ ports|length }} predefined ports.</p>
+    </section>
+
+    <section class="stats">
+      <article class="stat-card"><p>PORTS CHECKED</p><strong id="checked">—</strong></article>
+      <article class="stat-card"><p>OPEN PORTS</p><strong id="openCount">—</strong></article>
+      <article class="stat-card"><p>TARGET</p><strong class="target">LOCALHOST</strong></article>
+    </section>
+
+    <section class="panel results">
+      <div class="results-head">
+        <div><p class="eyebrow">SCAN RESULTS</p><h3>Open TCP ports</h3></div>
+        <span id="resultBadge" class="badge">NOT SCANNED</span>
+      </div>
+      <div id="empty" class="empty">
+        <div class="empty-icon">⌁</div>
+        <strong>No results yet</strong>
+        <p>Run a scan to see which checked ports accept local connections.</p>
+      </div>
+      <div id="results" class="port-list" hidden></div>
+    </section>
+
+    <footer>
+      <span>LOCALPORT VIEWER <b>·</b> LEARNING PROJECT</span>
+      <span>Use only on systems you own or are authorized to test.</span>
+    </footer>
+  </main>
+  <script>
+    async function startScan() {
+      const button = document.getElementById("scanButton");
+      const message = document.getElementById("message");
+      const progress = document.getElementById("progress");
+      const empty = document.getElementById("empty");
+      const results = document.getElementById("results");
+      const badge = document.getElementById("resultBadge");
+
+      button.disabled = true;
+      button.textContent = "Scanning…";
+      message.textContent = "Checking predefined ports on this computer…";
+      progress.style.width = "35%";
+      badge.textContent = "SCANNING";
+      empty.hidden = false;
+      empty.querySelector("strong").textContent = "Scan in progress";
+      empty.querySelector("p").textContent = "Please wait while the local checks complete.";
+      results.hidden = true;
+
+      try {
+        const response = await fetch("/api/scan", { method: "POST" });
+        if (!response.ok) throw new Error("The local scan request failed.");
+        const data = await response.json();
+        document.getElementById("checked").textContent = data.scanned;
+        document.getElementById("openCount").textContent = data.open_ports.length;
+        progress.style.width = "100%";
+        badge.textContent = "COMPLETE";
+        message.textContent = `Finished checking ${data.scanned} predefined ports on ${data.target}.`;
+        if (data.open_ports.length) {
+          empty.hidden = true;
+          results.hidden = false;
+          results.innerHTML = data.open_ports.map(port =>
+            `<div class="port-row"><span class="port-number">${port}</span><span>TCP service accepts a local connection</span><b class="open-label">OPEN</b></div>`
+          ).join("");
+        } else {
+          empty.hidden = false;
+          empty.querySelector("strong").textContent = "No open ports found";
+          empty.querySelector("p").textContent = "None of the checked ports accepted a local TCP connection.";
+          results.hidden = true;
+        }
+      } catch (error) {
+        progress.style.width = "0%";
+        badge.textContent = "ERROR";
+        message.textContent = error.message;
+        empty.hidden = false;
+        empty.querySelector("strong").textContent = "Scan could not finish";
+        empty.querySelector("p").textContent = "Check that the local app is running, then try again.";
+      } finally {
+        button.disabled = false;
+        button.innerHTML = 'Run local scan <span>↗</span>';
+      }
+    }
+  </script>
+</body>
+</html>
